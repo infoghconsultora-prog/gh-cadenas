@@ -154,7 +154,7 @@
     y -= altoObs + 8;
 
     // firmas: tres casillas, siempre juntas
-    const ALTO_F = 84; lugar(ALTO_F + 4);
+    const ALTO_F = 136; lugar(ALTO_F + 4);
     const casillas = [['Firma y aclaración del responsable de muestreo', 'responsable'], ['Firma y aclaración del cliente', 'cliente'],
       ['Firma y fecha de recepción', 'recepcion']];
     const wf = ANCHO / 3;
@@ -165,14 +165,15 @@
       if (f && f.png) {
         try {
           const img = await doc.embedPng(bytesDeDataUrl(f.png));
-          const e = Math.min((wf - 30) / img.width, 46 / img.height);
-          pg.drawImage(img, { x: x + (wf - img.width * e) / 2, y: y - 14 - 46 + (46 - img.height * e) / 2, width: img.width * e, height: img.height * e });
+          // firma grande: ocupa todo el casillero y puede salirse apenas de los costados
+          const alto = ALTO_F - 24, e = Math.min((wf + 12) / img.width, alto / img.height), w = img.width * e, h = img.height * e;
+          pg.drawImage(img, { x: x + (wf - w) / 2, y: y - 12 - alto + (alto - h) / 2, width: w, height: h });
         } catch (err) { /* firma ilegible: queda la casilla vacía */ }
       }
-      pg.drawLine({ start: { x: x + 18, y: y - 64 }, end: { x: x + wf - 18, y: y - 64 }, thickness: 0.5, color: col(LINEA) });
+      pg.drawLine({ start: { x: x + 18, y: y - ALTO_F + 20 }, end: { x: x + wf - 18, y: y - ALTO_F + 20 }, thickness: 0.5, color: col(LINEA) });
       const pie = f ? [f.nombre || '', f.cuando ? new Date(f.cuando).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : ''].filter(Boolean).join(' · ') : '';
       const wp = F.widthOfTextAtSize(limpio(pie), 7.5);
-      pg.drawText(limpio(pie), { x: x + Math.max(5, (wf - wp) / 2), y: y - 75, size: 7.5, font: F, color: col(NEGRO) });
+      pg.drawText(limpio(pie), { x: x + Math.max(5, (wf - wp) / 2), y: y - ALTO_F + 9, size: 7.5, font: F, color: col(NEGRO) });
     }
     y -= ALTO_F;
 
