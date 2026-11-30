@@ -44,3 +44,6 @@ Notas: el ingreso de Google y la autorización de permisos abren ventanas emerge
 - Los datos de los informes mandan sobre lo aprendido; lo de Ambiental sin ningún dato ya no entra a la lista; los nombres de Seguimiento que son una empresa de la base no se repiten en blanco.
 - Elegir o escribir «Salentein» deja la razón social completa y carga CUIT, dirección, localidad, CP y provincia.
 - Regenerar la base: `python3 ~/Developer/gh-informes/herramientas/extraer_empresas.py salida.json` (lee los Word del Drive, tarda ~10 min la primera vez) y curar a mano empresas.js.
+
+## v1.9.0 (30/11/2026)
+- Firmas mucho más grandes en el PDF original y en el compacto (pedido de Felipe: que se vean grandes aunque se salgan del casillero). Nombre y fecha quedan debajo de la firma.
