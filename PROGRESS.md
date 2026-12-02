@@ -47,3 +47,11 @@ Notas: el ingreso de Google y la autorización de permisos abren ventanas emerge
 
 ## v1.9.0 (30/11/2026)
 - Firmas mucho más grandes en el PDF original y en el compacto (pedido de Felipe: que se vean grandes aunque se salgan del casillero). Nombre y fecha quedan debajo de la firma.
+
+## 02/12/2026 — v1.10.0 (HECHO Y PROBADO EN LOCAL, SIN PUBLICAR): cargar contaminantes químicos más rápido
+Pedido de Felipe (muchas mediciones iguales salvo el contaminante, p. ej. 9 metales en un solo filtro):
+- «Agregar corrida»: toma la última muestra como base y crea una fila por contaminante elegido (paquetes Metales, BTEX, Polvo y sílice, Gases de lectura directa + «otros»; recuerda la selección de cada paquete). Si la fila base todavía no tiene contaminante, es la primera de la corrida.
+- Temperatura y presión del encabezado: toda fila sin las suyas las hereda (se ve «↑ valor» en el casillero vacío; en el PDF y en `datos.json` ya salen completas). Solo químicos.
+- «Clonar» en cada tarjeta (con más de una fila): se eligen qué datos copiar y a qué filas; opción de no pisar lo ya cargado; «Deshacer» en el aviso. Sirve para una cadena ya armada.
+- La fila muestra el contaminante en su resumen (en químicos). sw VERSION 1.10.0.
+Probado en el navegador (modo `?demo`, 375 px): corrida de 10, herencia en `datos.json`, clonar a 9 filas y deshacer. pruebas pdf y backend pasan.

@@ -328,7 +328,12 @@
         () => toast('No se pudo tomar la ubicación. Revisá el permiso.'), { enableHighAccuracy: true, timeout: 15000 });
     } }, 'Tomar ubicación');
   }
-  const resumenFila = (t, f) => t.campos.filter((c) => c.tipo !== 'chips').map((c) => f[c.id]).filter((v) => v !== undefined && v !== '' && v !== null).slice(0, 3).join(' · ');
+  const resumenFila = (t, f) => {
+    // contaminantes químicos: se ve cuál es el contaminante (en una corrida lo demás es igual en todas las filas)
+    const ids = DEF.informe === 'quimicos' ? ['contaminante', 'muestra', 'sector'] : null;
+    const vals = ids ? ids.map((id) => f[id]) : t.campos.filter((c) => c.tipo !== 'chips').map((c) => f[c.id]);
+    return vals.filter((v) => v !== undefined && v !== '' && v !== null).slice(0, 3).join(' · ');
+  };
   // al «copiar el anterior» no se copia lo propio de cada punto (identificación, horas, lecturas)
   const PROPIO = /^(id|n|muestra|nombre|sitio|rotulo|punto|hora|inicio|fin|lectura|valor|m\d|mas|d_|des_|n_|tbs|tbh|tg|hr|tgbh|lat|lon|p_|f_p|filtro|codigo|ph|cond|sdt|od|obs|duracion|h_ini)/;
 
@@ -341,7 +346,7 @@
     $('cadCerrada').hidden = !bloq;
     const rot = $('cadRotulo'); rot.replaceChildren();
     Cadenas.rotulo(DEF).forEach((campo) => {
-      const b = campoBloque(campo, C.rotulo[campo.id], (v) => { C.rotulo[campo.id] = v; cambio(); if (campo.id === 'equipo') avisoEquipo(); }, bloq, 'r');
+      const b = campoBloque(campo, C.rotulo[campo.id], (v) => { C.rotulo[campo.id] = v; cambio(); if (campo.id === 'equipo') avisoEquipo(); if (campo.id === 't' || campo.id === 'p') refrescarHerencia(); }, bloq, 'r');
       const refrescar = () => CAMPOS_EMP.forEach((k) => { const x = $('r_' + k); if (x && x.value !== (C.rotulo[k] || '')) x.value = C.rotulo[k] || ''; });
       if (campo.id === 'equipo' && !bloq) {
         const inp = b.querySelector('input');
@@ -379,23 +384,35 @@
           const res = el('span', { class: 'fila-res', text: resumenFila(t, fila) || 'sin datos' });
           det.append(el('summary', {}, el('span', { class: 'fila-n', text: t.item + ' ' + (i + 1) }), res));
           const grid = el('div', { class: 'grid' });
-          t.campos.forEach((campo) => grid.append(campoBloque(campo, fila[campo.id], (v) => { fila[campo.id] = v; res.textContent = resumenFila(t, fila) || 'sin datos'; cambio(); }, bloq, t.id + i)));
+          t.campos.forEach((campo) => {
+            const b = campoBloque(campo, fila[campo.id], (v) => { fila[campo.id] = v; res.textContent = resumenFila(t, fila) || 'sin datos'; cambio(); }, bloq, t.id + i);
+            const hereda = DEF.informe === 'quimicos' ? { temp: 't', presion: 'p' }[campo.id] : null;
+            const inp = hereda && b.querySelector('input');
+            if (inp) { inp.dataset.hereda = hereda; }
+            grid.append(b);
+          });
           det.append(grid);
           if (!bloq) det.append(el('div', { class: 'barra' }, botonGps(fila, t.campos, repintar), el('span', { class: 'grow' }),
+            filas.length > 1 && conDato(fila) ? el('button', { type: 'button', class: 'mini', onclick: () => abrirClonar(t, filas, i, (nc, nf, deshacer) => {
+              abierta = i; cambio(); repintar(); toast('Se copiaron ' + nc + (nc === 1 ? ' dato' : ' datos') + ' a ' + nf + (nf === 1 ? ' fila.' : ' filas.'), 'Deshacer', () => { deshacer(); cambio(); repintar(); });
+            }) }, 'Clonar') : null,
             el('button', { type: 'button', class: 'mini peligro', onclick: () => {
               if (conDato(fila) && !confirm('¿Quitar ' + t.item.toLowerCase() + ' ' + (i + 1) + '?')) return;
               filas.splice(i, 1); if (!filas.length) filas.push({}); abierta = Math.min(i, filas.length - 1); cambio(); repintar(); } }, 'Quitar')));
           det.addEventListener('toggle', () => { if (det.open) abierta = i; });
           caja.append(det);
         });
+        refrescarHerencia();
       };
       repintar();
+      refrescarHerencia();
       if (!bloq) sec.append(el('div', { class: 'barra' },
         el('button', { type: 'button', class: 'btn', onclick: () => { filas.push({}); abierta = filas.length - 1; cambio(); repintar(); enfocarUltima(caja); } }, 'Agregar ' + t.item.toLowerCase()),
         el('button', { type: 'button', class: 'btn sec', onclick: () => {
           const ult = filas[filas.length - 1] || {}; const copia = {};
           t.campos.forEach((c) => { if (!PROPIO.test(c.id) && ult[c.id] !== undefined) copia[c.id] = Array.isArray(ult[c.id]) ? ult[c.id].slice() : ult[c.id]; });
-          filas.push(copia); abierta = filas.length - 1; cambio(); repintar(); enfocarUltima(caja); } }, 'Copiar el anterior')));
+          filas.push(copia); abierta = filas.length - 1; cambio(); repintar(); enfocarUltima(caja); } }, 'Copiar el anterior'),
+        DEF.informe === 'quimicos' ? el('button', { type: 'button', class: 'btn sec', onclick: () => abrirCorrida(filas, (n) => { abierta = filas.length - 1; cambio(); repintar(); enfocarUltima(caja); toast('Se cargaron ' + n + ' contaminantes.'); }) }, 'Agregar corrida') : null));
       cont.append(sec);
     });
     $('secExtras').hidden = !(DEF.extras || []).length;
@@ -411,6 +428,104 @@
     $('accAbierta').hidden = bloq; $('accCerrada').hidden = !bloq;
     $('lnkPdf').hidden = !C.pdfUrl; if (C.pdfUrl) $('lnkPdf').href = C.pdfUrl;
     estadoGuardado();
+  }
+  /* Corrida: una muestra (un filtro) con varios contaminantes. Se toma la última fila como base y cada contaminante elegido
+     es una fila igual (misma muestra, sector, puesto, caudal, tiempo, equipo…) donde solo cambia el contaminante. */
+  const SIN_COPIAR = ['contaminante', 'valor', 'obs', 'unidad'];
+  const claveCorrida = (id) => 'gh-cadenas:v1:corrida:' + id;
+  function abrirCorrida(filas, terminar) {
+    const P = Cadenas.PAQUETES;
+    const dlg = el('dialog', { class: 'corrida', 'aria-labelledby': 'corTitulo' });
+    const sel = el('select', { id: 'corPaquete', 'aria-label': 'Paquete' }, P.map((p) => el('option', { value: p.id, text: p.nombre })));
+    const lista = el('div', { class: 'checks' });
+    const otros = el('input', { type: 'text', id: 'corOtros', placeholder: 'Otros, separados por coma (ej: Cobalto, Vanadio)', autocomplete: 'off' });
+    const aviso = el('p', { class: 'nota', role: 'status' });
+    const guardar = () => { const p = P.find((x) => x.id === sel.value); try { localStorage.setItem(claveCorrida(p.id), JSON.stringify([...lista.querySelectorAll('input:checked')].map((i) => i.value))); } catch (e) { /* sin almacenamiento */ } };
+    const pintar = () => {
+      const p = P.find((x) => x.id === sel.value); let previa = null;
+      try { previa = JSON.parse(localStorage.getItem(claveCorrida(p.id))); } catch (e) { /* sin almacenamiento */ }
+      lista.replaceChildren(...p.items.map((it) => {
+        const c = el('input', { type: 'checkbox', value: it.n }); c.checked = Array.isArray(previa) ? previa.includes(it.n) : true;
+        c.addEventListener('change', () => { guardar(); contar(); });
+        return el('label', { class: 'check' }, c, ' ' + it.n);
+      }));
+      contar();
+    };
+    const elegidos = () => {
+      const p = P.find((x) => x.id === sel.value);
+      const marcados = p.items.filter((it) => [...lista.querySelectorAll('input:checked')].some((i) => i.value === it.n));
+      const extra = otros.value.split(',').map((x) => x.trim()).filter(Boolean).map((n) => ({ n }));
+      return { p, lista: marcados.concat(extra) };
+    };
+    const ok = el('button', { type: 'button', class: 'btn' });
+    const contar = () => { const n = elegidos().lista.length; ok.textContent = n ? 'Crear ' + n + (n === 1 ? ' fila' : ' filas') : 'Elegí al menos uno'; ok.disabled = !n; };
+    sel.addEventListener('change', pintar); otros.addEventListener('input', contar);
+    ok.addEventListener('click', () => {
+      const { p, lista: nombres } = elegidos(); if (!nombres.length) return;
+      const base = filas[filas.length - 1] || {};
+      const copiar = () => { const f = {}; Object.keys(base).forEach((k) => { if (!SIN_COPIAR.includes(k)) f[k] = Array.isArray(base[k]) ? base[k].slice() : base[k]; }); return f; };
+      let n = 0;
+      nombres.forEach((it, i) => {
+        // la fila base, si todavía no tiene contaminante, es la primera de la corrida (no queda una fila vacía)
+        const fila = i === 0 && !base.contaminante && conDato(base) ? base : Object.assign(copiar(), {});
+        fila.contaminante = it.n; const u = it.u || p.u || base.unidad; if (u) fila.unidad = u; if (p.directa) fila.directa = p.directa;
+        if (fila !== base) filas.push(fila);
+        n++;
+      });
+      dlg.close(); terminar(n);
+    });
+    const cerrar = el('button', { type: 'button', class: 'btn sec', onclick: () => dlg.close() }, 'Cancelar');
+    dlg.append(el('h2', { id: 'corTitulo', text: 'Agregar corrida de contaminantes' }),
+      el('p', { class: 'nota', text: 'Toma la última muestra como base: cada contaminante elegido queda como una fila igual, donde solo cambia el contaminante.' }),
+      sel, lista, el('label', { for: 'corOtros', class: 'lbl', text: 'Otros contaminantes' }), otros, aviso, el('div', { class: 'barra' }, cerrar, el('span', { class: 'grow' }), ok));
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg); pintar(); dlg.showModal();
+  }
+  /* Clonar: de esta fila se eligen qué datos copiar y a cuáles de las otras filas. */
+  function abrirClonar(t, filas, i, terminar) {
+    const fuente = filas[i];
+    const dlg = el('dialog', { class: 'corrida', 'aria-labelledby': 'clonTitulo' });
+    const tiene = (c) => { const v = fuente[c.id]; return v !== undefined && v !== '' && v !== null && !(Array.isArray(v) && !v.length); };
+    const SIN = ['contaminante', 'valor', 'obs'];             // en una corrida lo único que cambia es el contaminante y su resultado
+    const porDefecto = (c) => (DEF.informe === 'quimicos' ? !SIN.includes(c.id) : !PROPIO.test(c.id));
+    const corto = (v) => { const x = Array.isArray(v) ? v.join(', ') : String(v); return x.length > 22 ? x.slice(0, 21) + '…' : x; };
+    const check = (valor, texto, marcado) => { const c = el('input', { type: 'checkbox', value: valor }); c.checked = marcado; c.addEventListener('change', contar); return el('label', { class: 'check' }, c, ' ' + texto); };
+    const datos = el('div', { class: 'checks' }, t.campos.filter(tiene).map((c) => check(c.id, c.et + ': ' + corto(fuente[c.id]), porDefecto(c))));
+    const otros = filas.map((f, j) => j).filter((j) => j !== i);
+    const destinos = el('div', { class: 'checks uno' }, otros.map((j) => check(String(j), t.item + ' ' + (j + 1) + ' · ' + (resumenFila(t, filas[j]) || 'sin datos'), false)));
+    const marcar = (caja, v) => { caja.querySelectorAll('input').forEach((x) => { x.checked = v; }); contar(); };
+    const vacias = el('input', { type: 'checkbox', id: 'clonVacias' });
+    const ok = el('button', { type: 'button', class: 'btn' });
+    function elegidos() { const q = (caja) => [...caja.querySelectorAll('input:checked')].map((x) => x.value); return { campos: q(datos), filas: q(destinos).map(Number) }; }
+    function contar() { const e = elegidos(); const n = e.filas.length; ok.disabled = !n || !e.campos.length; ok.textContent = !e.campos.length ? 'Elegí qué datos copiar' : !n ? 'Elegí a qué filas' : 'Copiar a ' + n + (n === 1 ? ' fila' : ' filas'); }
+    ok.addEventListener('click', () => {
+      const e = elegidos(); if (!e.filas.length || !e.campos.length) return;
+      const antes = e.filas.map((j) => [j, JSON.parse(JSON.stringify(filas[j]))]);
+      let nc = 0;
+      e.filas.forEach((j) => e.campos.forEach((id) => {
+        const v = fuente[id], actual = filas[j][id];
+        if (vacias.checked && actual !== undefined && actual !== '' && actual !== null && !(Array.isArray(actual) && !actual.length)) return;
+        filas[j][id] = Array.isArray(v) ? v.slice() : v; nc++;
+      }));
+      dlg.close(); terminar(nc, e.filas.length, () => antes.forEach(([j, f]) => { filas[j] = f; }));
+    });
+    const mini = (texto, fn) => el('button', { type: 'button', class: 'mini', onclick: fn }, texto);
+    dlg.append(el('h2', { id: 'clonTitulo', text: 'Clonar ' + t.item.toLowerCase() + ' ' + (i + 1) }),
+      el('p', { class: 'nota', text: '1) Qué datos de esta fila querés copiar' }), datos,
+      el('p', { class: 'nota', text: '2) A cuáles de las otras filas' }),
+      el('div', { class: 'barra' }, mini('Todas', () => marcar(destinos, true)), mini('Ninguna', () => marcar(destinos, false))), destinos,
+      el('label', { class: 'check', for: 'clonVacias' }, vacias, ' Solo completar lo que esté vacío (no pisar lo ya cargado)'),
+      el('div', { class: 'barra' }, el('button', { type: 'button', class: 'btn sec', onclick: () => dlg.close() }, 'Cancelar'), el('span', { class: 'grow' }), ok));
+    dlg.addEventListener('close', () => dlg.remove());
+    document.body.append(dlg); contar(); dlg.showModal();
+  }
+  function refrescarHerencia() {
+    const r = (C && C.rotulo) || {};
+    document.querySelectorAll('input[data-hereda]').forEach((i) => {
+      const v = r[i.dataset.hereda];
+      i.placeholder = v ? '↑ ' + v : '';
+      i.title = v ? 'Viene del encabezado; escribí un valor para cambiarlo en esta fila' : '';
+    });
   }
   function enfocarUltima(caja) { const d = caja.lastElementChild; if (d) { d.scrollIntoView({ block: 'start', behavior: 'smooth' }); const i = d.querySelector('input,select'); if (i) setTimeout(() => i.focus({ preventScroll: true }), 250); } }
   function avisoEquipo() {
@@ -561,10 +676,19 @@
       r.addEventListener('change', () => { try { localStorage.setItem(CLAVE_FMT, formatoPdf()); } catch (e) { /* sin almacenamiento */ } });
     });
   }
+  // Contaminantes químicos: la temperatura y la presión del encabezado valen para toda fila que no tenga la suya propia.
+  function conClima(c) {
+    const r = c.rotulo || {};
+    if (DEF.informe !== 'quimicos' || (!r.t && !r.p)) return c;
+    const filas = ((c.tablas || {}).filas || []).map((f) => (!conDato(f) ? f : Object.assign({}, f,
+      !f.temp && r.t ? { temp: r.t } : {}, !f.presion && r.p ? { presion: r.p } : {})));
+    return Object.assign({}, c, { tablas: Object.assign({}, c.tablas, { filas }) });
+  }
   async function hacerPdf() {
     if (tLocal) await guardarLocal();
+    const CC = conClima(C);
     const bytes = formatoPdf() === 'original' && window.PdfOriginal && (window.PLANTILLAS_CC || {})[DEF.id]
-      ? await PdfOriginal.generar(C, DEF) : await PdfCadena.generar(C, DEF);
+      ? await PdfOriginal.generar(CC, DEF) : await PdfCadena.generar(CC, DEF);
     try { return await PdfCadena.adjuntarDatos(bytes, datosParaInforme()); } catch (e) { return bytes; }   // sin adjunto, el PDF igual sirve
   }
   function bajar(bytes, nombre, tipo) {
@@ -577,7 +701,7 @@
   }
   function datosParaInforme() {
     return { formato: 'gh-cadena/1', id: C.id, tipo: C.tipo, informe: DEF.informe || '', titulo: DEF.titulo, hoja: C.hoja, servicio: C.servicio, rotulo: C.rotulo,
-      tablas: C.tablas, extras: C.extras, observaciones: C.observaciones, por: C.por, actualizado: C.actualizado,
+      tablas: conClima(C).tablas, extras: C.extras, observaciones: C.observaciones, por: C.por, actualizado: C.actualizado,
       firmas: Object.fromEntries(Object.entries(C.firmas || {}).map(([k, f]) => [k, { nombre: f.nombre, cuando: f.cuando }])) };
   }
   const aBase64 = (bytes) => { let s = ''; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };

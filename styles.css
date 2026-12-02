@@ -329,3 +329,17 @@ input[list]::-webkit-calendar-picker-indicator { opacity: 0; }
 .firma-remota { font-size: 12px; color: var(--accent); font-weight: 600; }
 .firma-espera { font-size: 13px; color: var(--label-2); background: var(--amarillo-bg); border-radius: 10px; padding: 8px 10px; margin-top: 6px; }
 .firma-caja a.btn { display: flex; justify-content: center; align-items: center; text-decoration: none; min-height: 48px; }
+
+/* ---------- corrida de contaminantes ---------- */
+dialog.corrida { width: min(520px, calc(100vw - 24px)); max-height: 86dvh; border: 0; border-radius: var(--r-xl); padding: 18px; background: var(--surface); color: var(--label); box-shadow: var(--shadow-elevated); display: none; }
+dialog.corrida[open] { display: grid; gap: 10px; overflow: auto; }
+dialog.corrida::backdrop { background: rgba(0,0,0,.4); }
+dialog.corrida h2 { margin: 0; font-size: 20px; }
+dialog.corrida .nota { margin: 0; color: var(--label-2); font-size: 14px; }
+dialog.corrida select, dialog.corrida input[type=text] { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: var(--r-md); border: .5px solid var(--separator); background: var(--gray-6); color: inherit; font: inherit; }
+dialog.corrida .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 4px 12px; }
+dialog.corrida .check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+dialog.corrida .check input { width: 22px; height: 22px; flex: none; }
+dialog.corrida .barra { display: flex; gap: 8px; align-items: center; }
+dialog.corrida .grow { flex: 1; }
+dialog.corrida .checks.uno { grid-template-columns: 1fr; max-height: 28dvh; overflow: auto; border: .5px solid var(--separator); border-radius: var(--r-md); padding: 4px 10px; }

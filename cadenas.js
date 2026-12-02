@@ -196,8 +196,16 @@
   };
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const POR_ID = {}; LISTA.forEach((d) => { POR_ID[norm(d.id)] = d; });
+  // Paquetes para la «corrida» de contaminantes (contaminantes químicos): una misma muestra/filtro con varios contaminantes.
+  // n = nombre, u = unidad habitual. directa: 'SI' = lectura directa del equipo, 'NO' = bomba y filtro.
+  const PAQUETES = [
+    { id: 'metales', nombre: 'Metales (NIOSH 7300)', directa: 'NO', u: 'mg/m³', items: ['Plomo', 'Hierro', 'Manganeso', 'Estroncio', 'Cromo', 'Cobre', 'Zinc', 'Níquel', 'Cadmio', 'Aluminio', 'Arsénico'].map((n) => ({ n })) },
+    { id: 'btex', nombre: 'BTEX (NIOSH 1501)', directa: 'NO', u: 'ppm', items: ['Benceno', 'Tolueno', 'Etilbenceno', 'Xileno'].map((n) => ({ n })) },
+    { id: 'polvo', nombre: 'Polvo y sílice', directa: 'NO', u: 'mg/m³', items: ['PM10', 'Polvo total', 'Cuarzo', 'Cristobalita'].map((n) => ({ n })) },
+    { id: 'gases', nombre: 'Gases de lectura directa', directa: 'SI', items: [['CO', 'ppm'], ['CO2', 'ppm'], ['O2', '%'], ['SO2', 'ppm'], ['NO2', 'ppm'], ['H2S', 'ppm'], ['NH3', 'ppm']].map(([n, u]) => ({ n, u })) },
+  ];
   window.Cadenas = {
-    LISTA, FUENTES, norm,
+    LISTA, FUENTES, norm, PAQUETES,
     def: (id) => POR_ID[norm(id)] || null,
     /* De las mediciones del servicio, cuál corresponde a esta cadena (el texto tal cual está en Seguimiento). */
     tipoMedicion(id, tipos) {
