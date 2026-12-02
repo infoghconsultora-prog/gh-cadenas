@@ -87,7 +87,7 @@
     'CC Contaminantes Quimicos': {
       llenarAlto: true,          // agrega filas hasta llenar la hoja y la centra (mismo margen arriba y abajo)
       tablas: [T('filas', [15, 26], { A: (f) => f.muestra, B: (f) => fechaEs(f.fecha), C: (f) => f.sector, D: (f) => f.puesto, E: (f) => f.tarea,
-        F: (f) => f.t_exp, G: (f) => f.frecuencia, H: (f) => f.temp, I: (f) => fmt(num(f.presion) === null ? null : num(f.presion) * 0.750064, 1),
+        F: (f) => f.t_exp, G: (f) => f.frecuencia, H: (f) => f.temp, I: (f) => f.presion_mmhg || fmt(num(f.presion) === null ? null : num(f.presion) * 0.750064, 1),   // en mmHg; una cadena vieja traía hPa en «presion»
         J: (f) => X(f.habitual === 'SI'), K: (f) => X(f.habitual === 'NO'), L: (f) => (f.directa === 'SI' ? '' : f.equipo), M: (f) => (f.directa === 'SI' ? f.equipo : ''),
         N: (f) => f.caudal, O: (f) => f.tiempo, P: (f) => fmt(num(f.caudal) !== null && num(f.tiempo) !== null ? num(f.caudal) * num(f.tiempo) : null, 1),
         Q: (f) => f.contaminante, R: (f) => [f.valor, f.unidad].filter(Boolean).join(' ') })],

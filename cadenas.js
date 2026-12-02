@@ -118,7 +118,7 @@
         c('muestra', 'Muestra N° / rótulo'), c('fecha', 'Fecha', 'date'), c('sector', 'Sección / sector'), c('puesto', 'Puesto de trabajo'),
         c('tarea', 'Tarea realizada'), c('t_exp', 'Tiempo de exposición', 'num', { u: 'min', c: 'Exp.' }),
         c('frecuencia', 'Frecuencia de exposición', 'select', { c: 'Frec.', op: ['Diaria', 'Semanal', 'Quincenal', 'Mensual', 'Ocasional'] }),
-        c('temp', 'T° del sector', 'num', { u: '°C', c: 'T°' }), c('presion', 'Presión del sector', 'num', { u: 'hPa', c: 'P' }),
+        c('temp', 'T° del sector', 'num', { u: '°C', c: 'T°' }), c('presion_mmhg', 'Presión del sector', 'num', { u: 'mmHg', c: 'P' }),
         c('habitual', 'Condiciones habituales de trabajo', 'sn', { c: 'Habit.' }),
         c('contaminante', 'Contaminante', 'combo', { op: ['PM10', 'Polvo total', 'Cuarzo', 'Cristobalita', 'Plomo', 'Hierro', 'Manganeso', 'Humos de soldadura',
           'Nieblas de aceite', 'Benceno', 'Tolueno', 'Xileno', 'Etilbenceno', 'TPH', 'CO', 'CO2', 'O2', 'SO2', 'NO2', 'H2S', 'NH3'] }),

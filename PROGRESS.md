@@ -58,3 +58,6 @@ Probado en el navegador (modo `?demo`, 375 px): corrida de 10, herencia en `dato
 
 ## 02/12/2026 — v1.10.1: PDF «Original» de contaminantes químicos aprovecha toda la hoja
 Pedido de Felipe: quedaba un borde blanco abajo. Ahora la plantilla agrega filas de datos hasta llenar la hoja (12 → 18 por hoja), queda centrada (mismo margen arriba y abajo) y sigue en la hoja siguiente. Solo químicos (`llenarAlto` en `pdf-original.js`); el resto de las cadenas no cambia. Prueba: `node pruebas/quimicos-original.mjs <salida> [filas]`. Probado en local; SIN PUBLICAR hasta confirmar.
+
+## 02/12/2026 — v1.10.2: presión de cada fila en mmHg (contaminantes químicos)
+Pedido de Felipe: el rótulo sigue en hPa, pero cada ítem medido va en milímetros de mercurio. El campo de la fila pasa a `presion_mmhg` (unidad mmHg); las filas heredan la presión del encabezado convertida (hPa × 0,750064). El PDF original la escribe tal cual (una cadena vieja con `presion` en hPa se convierte). GH Informes (local y online) leen `presion_mmhg`. Probado en local; SIN PUBLICAR hasta confirmar.

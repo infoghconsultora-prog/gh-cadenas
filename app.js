@@ -386,7 +386,7 @@
           const grid = el('div', { class: 'grid' });
           t.campos.forEach((campo) => {
             const b = campoBloque(campo, fila[campo.id], (v) => { fila[campo.id] = v; res.textContent = resumenFila(t, fila) || 'sin datos'; cambio(); }, bloq, t.id + i);
-            const hereda = DEF.informe === 'quimicos' ? { temp: 't', presion: 'p' }[campo.id] : null;
+            const hereda = DEF.informe === 'quimicos' ? { temp: 't', presion_mmhg: 'p' }[campo.id] : null;
             const inp = hereda && b.querySelector('input');
             if (inp) { inp.dataset.hereda = hereda; }
             grid.append(b);
@@ -522,7 +522,8 @@
   function refrescarHerencia() {
     const r = (C && C.rotulo) || {};
     document.querySelectorAll('input[data-hereda]').forEach((i) => {
-      const v = r[i.dataset.hereda];
+      let v = r[i.dataset.hereda];
+      if (v && i.dataset.hereda === 'p') { const n = num1(v); v = n === null ? '' : String(Math.round(n * 0.750064 * 10) / 10).replace('.', ','); }   // hPa -> mmHg
       i.placeholder = v ? '↑ ' + v : '';
       i.title = v ? 'Viene del encabezado; escribí un valor para cambiarlo en esta fila' : '';
     });
@@ -677,11 +678,13 @@
     });
   }
   // Contaminantes químicos: la temperatura y la presión del encabezado valen para toda fila que no tenga la suya propia.
+  const num1 = (v) => { const n = parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.')); return isFinite(n) ? n : null; };
   function conClima(c) {
     const r = c.rotulo || {};
     if (DEF.informe !== 'quimicos' || (!r.t && !r.p)) return c;
+    const mmHg = r.p && num1(r.p) !== null ? String(Math.round(num1(r.p) * 0.750064 * 10) / 10).replace('.', ',') : '';   // el encabezado va en hPa; las filas, en mmHg
     const filas = ((c.tablas || {}).filas || []).map((f) => (!conDato(f) ? f : Object.assign({}, f,
-      !f.temp && r.t ? { temp: r.t } : {}, !f.presion && r.p ? { presion: r.p } : {})));
+      !f.temp && r.t ? { temp: r.t } : {}, !f.presion_mmhg && !f.presion && mmHg ? { presion_mmhg: mmHg } : {})));
     return Object.assign({}, c, { tablas: Object.assign({}, c.tablas, { filas }) });
   }
   async function hacerPdf() {
