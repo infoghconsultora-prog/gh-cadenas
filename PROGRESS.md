@@ -55,3 +55,6 @@ Pedido de Felipe (muchas mediciones iguales salvo el contaminante, p. ej. 9 meta
 - «Clonar» en cada tarjeta (con más de una fila): se eligen qué datos copiar y a qué filas; opción de no pisar lo ya cargado; «Deshacer» en el aviso. Sirve para una cadena ya armada.
 - La fila muestra el contaminante en su resumen (en químicos). sw VERSION 1.10.0.
 Probado en el navegador (modo `?demo`, 375 px): corrida de 10, herencia en `datos.json`, clonar a 9 filas y deshacer. pruebas pdf y backend pasan.
+
+## 02/12/2026 — v1.10.1: PDF «Original» de contaminantes químicos aprovecha toda la hoja
+Pedido de Felipe: quedaba un borde blanco abajo. Ahora la plantilla agrega filas de datos hasta llenar la hoja (12 → 18 por hoja), queda centrada (mismo margen arriba y abajo) y sigue en la hoja siguiente. Solo químicos (`llenarAlto` en `pdf-original.js`); el resto de las cadenas no cambia. Prueba: `node pruebas/quimicos-original.mjs <salida> [filas]`. Probado en local; SIN PUBLICAR hasta confirmar.

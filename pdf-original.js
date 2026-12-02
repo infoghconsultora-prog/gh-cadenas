@@ -85,6 +85,7 @@
         'K26:M26': (c) => ex(c, 'viento') && ex(c, 'viento') + ' m/s' + (ex(c, 'dir_viento') ? ' ' + ex(c, 'dir_viento') : ''),
         'N26:P26': (c) => [ex(c, 'lat'), ex(c, 'lon')].filter(Boolean).join(' ; ') } },
     'CC Contaminantes Quimicos': {
+      llenarAlto: true,          // agrega filas hasta llenar la hoja y la centra (mismo margen arriba y abajo)
       tablas: [T('filas', [15, 26], { A: (f) => f.muestra, B: (f) => fechaEs(f.fecha), C: (f) => f.sector, D: (f) => f.puesto, E: (f) => f.tarea,
         F: (f) => f.t_exp, G: (f) => f.frecuencia, H: (f) => f.temp, I: (f) => fmt(num(f.presion) === null ? null : num(f.presion) * 0.750064, 1),
         J: (f) => X(f.habitual === 'SI'), K: (f) => X(f.habitual === 'NO'), L: (f) => (f.directa === 'SI' ? '' : f.equipo), M: (f) => (f.directa === 'SI' ? f.equipo : ''),
@@ -148,11 +149,33 @@
     ['fecha de muestreo', (r) => fechaEs(r.fecha)], ['fecha de finalizacion', (r) => fechaEs(r.fecha_fin)],
     ['equipo utilizado', (r) => r.equipo], ['metodologia', (r) => r.metodologia]];
 
+  /* Agrega k filas de datos a la grilla de la plantilla (copias de la 2.ª fila de datos), antes de la última fila de la tabla,
+     y corre hacia abajo todo lo que sigue (observaciones, firmas). Devuelve la plantilla y el mapa ya ampliados. */
+  function ampliarTabla(P, M, t, k) {
+    const R = t.filas[1], tpl = t.filas[0] + 1, dup = (o) => JSON.parse(JSON.stringify(o));
+    const P2 = dup(P), baja = (r) => (r >= R ? r + k : r);
+    P2.filas = P.filas.slice(0, R - 1).concat(new Array(k).fill(P.filas[tpl - 1]), P.filas.slice(R - 1));
+    P2.celdas = [];
+    P.celdas.forEach((c) => {
+      const n = dup(c); n.r = baja(c.r); P2.celdas.push(n);
+      if (c.r === tpl) for (let j = 0; j < k; j++) { const m = dup(c); m.r = R + j; P2.celdas.push(m); }
+    });
+    P2.merges = [];
+    P.merges.forEach((m) => {
+      P2.merges.push([baja(m[0]), m[1], baja(m[2]), m[3]]);
+      if (m[0] === tpl && m[2] === tpl) for (let j = 0; j < k; j++) P2.merges.push([R + j, m[1], R + j, m[3]]);
+    });
+    (P2.imagenes || []).forEach((im) => { if (im.de) im.de[0] = baja(im.de[0]); if (im.hasta) im.hasta[0] = baja(im.hasta[0]); });
+    const t2 = Object.assign({}, t, { filas: [t.filas[0], R + k] });
+    return { P: P2, M: Object.assign({}, M, { tablas: M.tablas.map((x) => (x === t ? t2 : x)) }) };
+  }
+
   /* ---------------------------------------------------------------- dibujo */
   async function generar(cad, def) {
-    const P = (window.PLANTILLAS_CC || {})[def.id];
+    let P = (window.PLANTILLAS_CC || {})[def.id];
     if (!P) throw new Error('No está la plantilla original de ' + def.titulo);
-    const M = MAPA[def.id] || {};
+    let M = MAPA[def.id] || {};
+    let apaisadaFija;
     const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
     const doc = await PDFDocument.create();
     const FUENTES = { '00': await doc.embedFont(StandardFonts.Helvetica), '10': await doc.embedFont(StandardFonts.HelveticaBold),
@@ -166,15 +189,25 @@
       const b = Uint8Array.from(atob(d.split(',')[1]), (ch) => ch.charCodeAt(0));
       try { imgs[im.img] = d.startsWith('data:image/png') ? await doc.embedPng(b) : await doc.embedJpg(b); } catch (e) { /* imagen ilegible */ }
     }
+    if (M.llenarAlto && (M.tablas || []).length) {
+      // la plantilla se escala al ancho de la hoja y abajo queda lugar: se agregan filas de datos hasta llenarlo
+      const W0 = P.cols.reduce((a, w) => a + (w * 7 + 5) * 0.75, 0), H0 = P.filas.reduce((a, h) => a + h, 0);
+      apaisadaFija = !!(P.apaisada || (W0 / H0 > 1.15));
+      const pg0 = apaisadaFija ? [A4[1], A4[0]] : A4;
+      const e0 = Math.min((pg0[0] - 2 * MARGEN) / W0, (pg0[1] - 2 * MARGEN) / H0);
+      const t0 = M.tablas[0], k = Math.floor(((pg0[1] - 2 * MARGEN) / e0 - H0) / P.filas[t0.filas[0]]);
+      if (k > 0) ({ P, M } = ampliarTabla(P, M, t0, k));
+    }
     // geometría: ancho de columna de Excel (caracteres) -> puntos; alto de fila ya viene en puntos
     const anchoCol = P.cols.map((w) => (w * 7 + 5) * 0.75);
     const x0 = [0]; anchoCol.forEach((w, i) => x0.push(x0[i] + w));
     const y0 = [0]; P.filas.forEach((h, i) => y0.push(y0[i] + h));
     const W = x0[x0.length - 1], H = y0[y0.length - 1];
-    const apaisada = P.apaisada || (W / H > 1.15);
+    const apaisada = apaisadaFija !== undefined ? apaisadaFija : (P.apaisada || (W / H > 1.15));
     const pagina = apaisada ? [A4[1], A4[0]] : A4;
     const esc = Math.min((pagina[0] - 2 * MARGEN) / W, (pagina[1] - 2 * MARGEN) / H);
-    const ox = (pagina[0] - W * esc) / 2, oy = pagina[1] - MARGEN;
+    const ox = (pagina[0] - W * esc) / 2;
+    const oy = pagina[1] - MARGEN - (M.llenarAlto ? Math.max(0, pagina[1] - 2 * MARGEN - H * esc) / 2 : 0);   // centrada: mismo margen arriba y abajo
     const mergeDe = {};
     P.merges.forEach((m) => { for (let r = m[0]; r <= m[2]; r++) for (let c = m[1]; c <= m[3]; c++) mergeDe[r + ',' + c] = m; });
     const rect = (r1, c1, r2, c2) => ({ x: ox + x0[c1 - 1] * esc, y: oy - y0[r2] * esc, w: (x0[c2] - x0[c1 - 1]) * esc, h: (y0[r2] - y0[r1 - 1]) * esc });
