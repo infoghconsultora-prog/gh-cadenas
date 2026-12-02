@@ -64,3 +64,6 @@ Pedido de Felipe: el rótulo sigue en hPa, pero cada ítem medido va en milímet
 
 ## 02/12/2026 — v1.10.3: «Copiar T° y presión a todas las mediciones» (contaminantes químicos)
 Pedido de Felipe: la temperatura y la presión del encabezado no se veían pasadas a las filas (solo había una sugerencia en gris). Ahora, debajo de T/HR/P del encabezado, un botón las escribe en TODAS las mediciones con datos (la presión en mmHg), con «Deshacer». La herencia automática de los casilleros vacíos sigue. Probado en local (10 filas); SIN PUBLICAR hasta confirmar.
+
+## 02/12/2026 — v1.10.4: celdas combinadas en el PDF «Original» de contaminantes químicos
+Pedido de Felipe: las filas seguidas del mismo lugar de medición (misma muestra, fecha, sector, puesto, tarea, tiempo, frecuencia, temperatura y presión) se combinan en una sola celda (columnas A–I; el contaminante, caudal, tiempo y valor siguen por fila). `fusionar` en el mapa de químicos de `pdf-original.js`. El PDF «Compacto» no cambia.

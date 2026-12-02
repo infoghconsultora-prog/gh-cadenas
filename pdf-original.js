@@ -90,7 +90,9 @@
         F: (f) => f.t_exp, G: (f) => f.frecuencia, H: (f) => f.temp, I: (f) => f.presion_mmhg || fmt(num(f.presion) === null ? null : num(f.presion) * 0.750064, 1),   // en mmHg; una cadena vieja traía hPa en «presion»
         J: (f) => X(f.habitual === 'SI'), K: (f) => X(f.habitual === 'NO'), L: (f) => (f.directa === 'SI' ? '' : f.equipo), M: (f) => (f.directa === 'SI' ? f.equipo : ''),
         N: (f) => f.caudal, O: (f) => f.tiempo, P: (f) => fmt(num(f.caudal) !== null && num(f.tiempo) !== null ? num(f.caudal) * num(f.tiempo) : null, 1),
-        Q: (f) => f.contaminante, R: (f) => [f.valor, f.unidad].filter(Boolean).join(' ') })],
+        Q: (f) => f.contaminante, R: (f) => [f.valor, f.unidad].filter(Boolean).join(' ') },
+        // filas seguidas del mismo lugar de medición (misma muestra, sector, puesto, tarea…): esas columnas se combinan en una sola celda
+        { fusionar: { cols: 'ABCDEFGHI', clave: (f) => [f.muestra, f.fecha, f.sector, f.puesto, f.tarea, f.t_exp, f.frecuencia, f.temp, f.presion_mmhg || f.presion].join('|') } })],
       extraObs: (c) => filasDe(c).filter((f) => f.obs).map((f) => (f.muestra ? f.muestra + ': ' : '') + f.obs) },
     'CC AIRE': { columnas: { grupos: ['D', 'F', 'H', 'J', 'L'], filas: {
       12: (f) => f.sitio, 13: (f) => f.filtro, 14: (f) => fechaEs(f.f_ini), 15: (f) => f.h_ini, 16: (f) => f.horas, 17: (f) => f.caudal,
@@ -267,6 +269,18 @@
     const r0 = cad.rotulo || {};
     for (let p = 0; p < paginas; p++) {
       const pg = doc.addPage(pagina);
+      // celdas que se combinan hacia abajo (filas seguidas con los mismos datos del lugar de medición)
+      const fus = {};
+      (M.tablas || []).forEach((t) => {
+        if (!t.fusionar) return;
+        const cap = t.filas[1] - t.filas[0] + 1, fl = datosTabla[t.id].slice(p * cap, (p + 1) * cap);
+        for (let i = 0; i < fl.length;) {
+          let j = i; const k = t.fusionar.clave(fl[i]);
+          while (j + 1 < fl.length && t.fusionar.clave(fl[j + 1]) === k) j++;
+          if (j > i) for (let r = i; r <= j; r++) for (const L of t.fusionar.cols) fus[(t.filas[0] + r) + ',' + col(L)] = { top: r > i, bottom: r < j, r0: t.filas[0] + i, r1: t.filas[0] + j };
+          i = j + 1;
+        }
+      });
       // 1) rellenos
       P.celdas.forEach((c) => { if (c.f) { const R = rectCelda(c.r, c.c); const m = mergeDe[c.r + ',' + c.c]; if (!m || (m[0] === c.r && m[1] === c.c)) pg.drawRectangle({ x: R.x, y: R.y, width: R.w, height: R.h, color: hex(c.f) }); } });
       // 2) textos de la plantilla (los de las filas de datos no: ahí van los datos)
@@ -289,6 +303,7 @@
         if (!c.bd) return;
         const R = rect(c.r, c.c, c.r, c.c), k = rgb(0, 0, 0), m = mergeDe[c.r + ',' + c.c];
         const bd = Object.assign({}, c.bd);
+        const fm = fus[c.r + ',' + c.c]; if (fm) { if (fm.top) bd.top = 0; if (fm.bottom) bd.bottom = 0; }   // sin línea entre las celdas combinadas
         if (m) { if (c.r > m[0]) bd.top = 0; if (c.r < m[2]) bd.bottom = 0; if (c.c > m[1]) bd.left = 0; if (c.c < m[3]) bd.right = 0; }
         const L = (a, b, t) => pg.drawLine({ start: a, end: b, thickness: t * Math.max(0.6, esc), color: k });
         if (bd.top) L({ x: R.x, y: R.y + R.h }, { x: R.x + R.w, y: R.y + R.h }, bd.top);
@@ -329,8 +344,10 @@
         filas.forEach((f, i) => {
           const r = t.filas[0] + i;
           Object.entries(t.cols).forEach(([letra, fn]) => {
+            const fm = fus[r + ',' + col(letra)];
+            if (fm && r !== fm.r0) return;                       // celda combinada: el dato se escribe una sola vez, en la primera fila
             const v = fn(f, p * cap + i + 1, cad);
-            const ab = letra.split(':'), R = ab[1] ? rect(r, col(ab[0]), r, col(ab[1])) : rectCelda(r, col(letra));
+            const ab = letra.split(':'), R = fm ? rect(fm.r0, col(letra), fm.r1, col(letra)) : ab[1] ? rect(r, col(ab[0]), r, col(ab[1])) : rectCelda(r, col(letra));
             if (v !== undefined && v !== null && v !== '') escribir(pg, R, String(v), { h: 'center' });
           });
         });
