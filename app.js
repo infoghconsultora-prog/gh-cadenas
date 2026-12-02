@@ -368,6 +368,10 @@
         inp.addEventListener('change', () => { const n = completarEmpresa(C.rotulo); if (n) { inp.value = C.rotulo.empresa || ''; cambio(); refrescar(); toast('Se completaron los datos de ' + C.rotulo.empresa); } });
       }
       rot.append(b);
+      // contaminantes químicos: un clic pasa la temperatura y la presión del encabezado a todas las mediciones
+      if (campo.id === 'p' && DEF.informe === 'quimicos' && !bloq) {
+        rot.append(el('div', { class: 'campo ancho' }, el('button', { type: 'button', class: 'btn sec', onclick: copiarClimaATodas }, 'Copiar T° y presión a todas las mediciones')));
+      }
     });
     avisoEquipo();
     const cont = $('cadTablas'); cont.replaceChildren();
@@ -678,6 +682,21 @@
     });
   }
   // Contaminantes químicos: la temperatura y la presión del encabezado valen para toda fila que no tenga la suya propia.
+  /* La temperatura (°C) y la presión (hPa del encabezado -> mmHg de cada fila) del encabezado se escriben en TODAS las filas con datos. */
+  function copiarClimaATodas() {
+    const r = C.rotulo || {}, filas = (C.tablas || {}).filas || [];
+    const n = num1(r.p), mmHg = n === null ? '' : String(Math.round(n * 0.750064 * 10) / 10).replace('.', ',');
+    if (!r.t && !mmHg) return toast('Cargá primero la temperatura y la presión del encabezado.');
+    const objetivo = filas.filter(conDato);
+    if (!objetivo.length) return toast('Todavía no hay mediciones cargadas.');
+    const antes = objetivo.map((f) => [f, f.temp, f.presion_mmhg]);
+    objetivo.forEach((f) => { if (r.t) f.temp = r.t; if (mmHg) f.presion_mmhg = mmHg; });
+    cambio(); pintarCadena();
+    toast('Se copiaron a ' + objetivo.length + (objetivo.length === 1 ? ' medición.' : ' mediciones.'), 'Deshacer', () => {
+      antes.forEach(([f, t, pr]) => { if (t === undefined) delete f.temp; else f.temp = t; if (pr === undefined) delete f.presion_mmhg; else f.presion_mmhg = pr; });
+      cambio(); pintarCadena();
+    });
+  }
   const num1 = (v) => { const n = parseFloat(String(v === undefined || v === null ? '' : v).replace(',', '.')); return isFinite(n) ? n : null; };
   function conClima(c) {
     const r = c.rotulo || {};

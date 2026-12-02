@@ -61,3 +61,6 @@ Pedido de Felipe: quedaba un borde blanco abajo. Ahora la plantilla agrega filas
 
 ## 02/12/2026 — v1.10.2: presión de cada fila en mmHg (contaminantes químicos)
 Pedido de Felipe: el rótulo sigue en hPa, pero cada ítem medido va en milímetros de mercurio. El campo de la fila pasa a `presion_mmhg` (unidad mmHg); las filas heredan la presión del encabezado convertida (hPa × 0,750064). El PDF original la escribe tal cual (una cadena vieja con `presion` en hPa se convierte). GH Informes (local y online) leen `presion_mmhg`. Probado en local; SIN PUBLICAR hasta confirmar.
+
+## 02/12/2026 — v1.10.3: «Copiar T° y presión a todas las mediciones» (contaminantes químicos)
+Pedido de Felipe: la temperatura y la presión del encabezado no se veían pasadas a las filas (solo había una sugerencia en gris). Ahora, debajo de T/HR/P del encabezado, un botón las escribe en TODAS las mediciones con datos (la presión en mmHg), con «Deshacer». La herencia automática de los casilleros vacíos sigue. Probado en local (10 filas); SIN PUBLICAR hasta confirmar.
