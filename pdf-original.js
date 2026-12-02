@@ -347,9 +347,6 @@
         const txt = [fi.nombre, fi.cuando && new Date(fi.cuando).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })].filter(Boolean).join(' · ');
         escribir(pg, { x: R.x, y: pieY, w: R.w, h: pie }, txt, { h: 'center', tam: 6.5 * esc + 1.5 });
       }
-      // pie mínimo para identificar el archivo
-      const sello = limpio('GH Cadenas · ' + (cad.por || '') + ' · ' + cad.id);
-      pg.drawText(sello, { x: MARGEN, y: 6, size: 5.5, font: FUENTES['00'], color: rgb(0.55, 0.55, 0.55) });
     }
     doc.setTitle(limpio(def.titulo + ' - ' + (r0.empresa || ''))); doc.setAuthor('GH Consultora'); doc.setCreator('GH Cadenas');
     return doc.save();

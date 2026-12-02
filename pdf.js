@@ -177,11 +177,9 @@
     }
     y -= ALTO_F;
 
-    const sello = limpio('Cadena digital GH Cadenas · ' + (cad.por || '') + ' · ' + new Date(cad.actualizado || Date.now()).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + cad.id);
     paginas.forEach((p, i) => {
       const t = 'HOJA N° ' + (i + 1) + ' DE ' + paginas.length, w = FB.widthOfTextAtSize(t, 8);
       p.drawText(t, { x: A4[0] - M - w, y: A4[1] - M - 12, size: 8, font: FB, color: col(NEGRO) });
-      p.drawText(sello, { x: M, y: M - 12, size: 6.5, font: F, color: col(LINEA) });
     });
     doc.setTitle(titulo + ' - ' + limpio(r.empresa || '')); doc.setAuthor('GH Consultora'); doc.setCreator('GH Cadenas');
     return doc.save();
