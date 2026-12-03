@@ -85,6 +85,9 @@
         'K26:M26': (c) => ex(c, 'viento') && ex(c, 'viento') + ' m/s' + (ex(c, 'dir_viento') ? ' ' + ex(c, 'dir_viento') : ''),
         'N26:P26': (c) => [ex(c, 'lat'), ex(c, 'lon')].filter(Boolean).join(' ; ') } },
     'CC Contaminantes Quimicos': {
+      // anchos propios (en la unidad de Excel; la suma queda igual): SI/NO solo llevan una X y VALOR sobra,
+      // y ese lugar va a sector, puesto, tarea, dispositivo y contaminante para que las palabras entren enteras
+      anchos: { C: 19, D: 16, E: 15, J: 6.5, K: 6.5, L: 14, Q: 17.5, R: 9 },
       llenarAlto: true,          // agrega filas hasta llenar la hoja y la centra (mismo margen arriba y abajo)
       tablas: [T('filas', [15, 26], { A: (f) => f.muestra, B: (f) => fechaEs(f.fecha), C: (f) => f.sector, D: (f) => f.puesto, E: (f) => f.tarea,
         F: (f) => f.t_exp, G: (f) => f.frecuencia, H: (f) => f.temp, I: (f) => f.presion_mmhg || fmt(num(f.presion) === null ? null : num(f.presion) * 0.750064, 1),   // en mmHg; una cadena vieja traía hPa en «presion»
@@ -214,6 +217,7 @@
       const t0 = M.tablas[0], k = Math.floor(((pg0[1] - 2 * MARGEN) / e0 - H0) / P.filas[t0.filas[0]]);
       if (k > 0) ({ P, M } = ampliarTabla(P, M, t0, k));
     }
+    if (M.anchos) { const c = P.cols.slice(); Object.keys(M.anchos).forEach((L) => { c[col(L) - 1] = M.anchos[L]; }); P = Object.assign({}, P, { cols: c }); }
     // geometría: ancho de columna de Excel (caracteres) -> puntos; alto de fila ya viene en puntos
     const anchoCol = P.cols.map((w) => (w * 7 + 5) * 0.75);
     const x0 = [0]; anchoCol.forEach((w, i) => x0.push(x0[i] + w));
@@ -239,13 +243,19 @@
       if (l || !ls.length) ls.push(l);
       return ls;
     }
+    /* ninguna palabra se corta al medio: la letra se achica hasta que la más larga entre en la celda */
+    function sinCortar(f, t, tam, ancho) {
+      const pal = limpio(t).split(' ');
+      while (tam > 3.2 && pal.some((p) => f.widthOfTextAtSize(p, tam) > ancho)) tam -= 0.2;
+      return tam;
+    }
     /* Escribe un texto dentro de un rectángulo: achica la letra hasta que entre (con varias líneas si hay alto). */
     function escribir(pg, R, texto, o) {
       o = o || {};
       texto = limpio(texto); if (!texto) return;
       const f = fuente(o.b, o.i);
       const pad = 2 * esc + 1.2, ancho = R.w - 2 * pad - (o.dx || 0), alto = R.h - 2;
-      let tam = Math.min(o.tam || 9 * esc + 2, alto * 0.82), ls;
+      let tam = sinCortar(f, texto, Math.min(o.tam || 9 * esc + 2, alto * 0.82), ancho), ls;
       for (; tam >= 3.2; tam -= 0.3) { ls = partir(f, texto, tam, ancho); if (ls.length * tam * 1.12 <= alto + 0.5) break; }
       const altoT = ls.length * tam * 1.12;
       let y = o.arriba ? R.y + R.h - tam - 1.5 : R.y + (R.h + altoT) / 2 - tam * 0.95;
@@ -303,7 +313,7 @@
       // 2) textos de la plantilla (los de las filas de datos no: ahí van los datos)
       P.celdas.forEach((c) => {
         if (!c.t || filasTabla.has(c.r) || /^hoja n/.test(norm(c.t))) return;
-        const R = rectCelda(c.r, c.c), f = fuente(c.b, c.i), tam = c.sz * esc;
+        const R = rectCelda(c.r, c.c), f = fuente(c.b, c.i), tam = c.w ? sinCortar(f, c.t, c.sz * esc, R.w - 3) : c.sz * esc;
         const ls = c.w ? partir(f, c.t, tam, R.w - 3) : [limpio(c.t).trim()];
         const altoT = ls.length * tam * 1.15;
         let y = c.v === 'top' ? R.y + R.h - tam - 1 : c.v === 'center' ? R.y + (R.h + altoT) / 2 - tam : R.y + altoT - tam + 1.5;
