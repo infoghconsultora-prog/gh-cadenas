@@ -91,8 +91,17 @@
         J: (f) => X(f.habitual === 'SI'), K: (f) => X(f.habitual === 'NO'), L: (f) => (f.directa === 'SI' ? '' : f.equipo), M: (f) => (f.directa === 'SI' ? f.equipo : ''),
         N: (f) => f.caudal, O: (f) => f.tiempo, P: (f) => fmt(num(f.caudal) !== null && num(f.tiempo) !== null ? num(f.caudal) * num(f.tiempo) : null, 1),
         Q: (f) => f.contaminante, R: (f) => [f.valor, f.unidad].filter(Boolean).join(' ') },
-        // filas seguidas del mismo lugar de medición (misma muestra, sector, puesto, tarea…): esas columnas se combinan en una sola celda
-        { fusionar: { cols: 'ABCDEFGHI', clave: (f) => [f.muestra, f.fecha, f.sector, f.puesto, f.tarea, f.t_exp, f.frecuencia, f.temp, f.presion_mmhg || f.presion].join('|') } })],
+        // filas seguidas con lo mismo se combinan en una sola celda, de izquierda a derecha y cada columna con lo suyo:
+        // muestra, sector, puesto y tarea (el lugar de medición) aunque cambie la fecha; la fecha si se repite dentro del lugar;
+        // y de ahí a la derecha (tiempo de exposición, frecuencia, T°, presión) solo si todo lo anterior y eso también es igual
+        (() => {
+          const lugar = (f) => [f.muestra, f.sector, f.puesto, f.tarea].join('|');
+          const conFecha = (f) => lugar(f) + '|' + f.fecha;
+          return { fusionar: { grupos: [
+            { cols: 'ACDE', clave: lugar },
+            { cols: 'B', clave: conFecha },
+            { cols: 'FGHI', clave: (f) => conFecha(f) + '|' + [f.t_exp, f.frecuencia, f.temp, f.presion_mmhg || f.presion].join('|') }] } };
+        })())],
       extraObs: (c) => filasDe(c).filter((f) => f.obs).map((f) => (f.muestra ? f.muestra + ': ' : '') + f.obs) },
     'CC AIRE': { columnas: { grupos: ['D', 'F', 'H', 'J', 'L'], filas: {
       12: (f) => f.sitio, 13: (f) => f.filtro, 14: (f) => fechaEs(f.f_ini), 15: (f) => f.h_ini, 16: (f) => f.horas, 17: (f) => f.caudal,
@@ -274,11 +283,13 @@
       (M.tablas || []).forEach((t) => {
         if (!t.fusionar) return;
         const cap = t.filas[1] - t.filas[0] + 1, fl = datosTabla[t.id].slice(p * cap, (p + 1) * cap);
-        for (let i = 0; i < fl.length;) {
-          let j = i; const k = t.fusionar.clave(fl[i]);
-          while (j + 1 < fl.length && t.fusionar.clave(fl[j + 1]) === k) j++;
-          if (j > i) for (let r = i; r <= j; r++) for (const L of t.fusionar.cols) fus[(t.filas[0] + r) + ',' + col(L)] = { top: r > i, bottom: r < j, r0: t.filas[0] + i, r1: t.filas[0] + j };
-          i = j + 1;
+        for (const g of t.fusionar.grupos) {
+          for (let i = 0; i < fl.length;) {
+            let j = i; const k = g.clave(fl[i]);
+            while (j + 1 < fl.length && g.clave(fl[j + 1]) === k) j++;
+            if (j > i) for (let r = i; r <= j; r++) for (const L of g.cols) fus[(t.filas[0] + r) + ',' + col(L)] = { top: r > i, bottom: r < j, r0: t.filas[0] + i, r1: t.filas[0] + j };
+            i = j + 1;
+          }
         }
       });
       // 1) rellenos
