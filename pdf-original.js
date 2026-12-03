@@ -97,7 +97,12 @@
         (() => {
           const lugar = (f) => [f.muestra, f.sector, f.puesto, f.tarea].join('|');
           const conFecha = (f) => lugar(f) + '|' + f.fecha;
-          return { fusionar: { grupos: [
+          // antes de combinar, se juntan las filas del mismo lugar y, adentro, las de la misma fecha (en el orden en que aparecen)
+          const agrupar = (fl) => {
+            const juntar = (l, clave) => { const m = new Map(); l.forEach((f) => { const k = clave(f); if (!m.has(k)) m.set(k, []); m.get(k).push(f); }); return Array.from(m.values()); };
+            return juntar(fl, lugar).flatMap((g) => juntar(g, (f) => String(f.fecha || '')).flat());
+          };
+          return { agrupar, fusionar: { grupos: [
             { cols: 'ACDE', clave: lugar },
             { cols: 'B', clave: conFecha },
             { cols: 'FGHI', clave: (f) => conFecha(f) + '|' + [f.t_exp, f.frecuencia, f.temp, f.presion_mmhg || f.presion].join('|') }] } };
@@ -268,6 +273,7 @@
     (M.tablas || []).forEach((t) => {
       let filas = filasDe(cad, t.id);
       if (t.soloConDato) filas = filas.filter((f) => t.soloConDato.some((k) => f[k]));
+      if (t.agrupar) filas = t.agrupar(filas);
       datosTabla[t.id] = filas;
       paginas = Math.max(paginas, Math.ceil(filas.length / (t.filas[1] - t.filas[0] + 1)) || 1);
     });
