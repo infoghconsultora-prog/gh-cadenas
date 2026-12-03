@@ -44,8 +44,23 @@
   const parseCCs = (v) => String(v || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf('|'); return i < 0 ? { tipo: '', url: l } : { tipo: l.slice(0, i).trim(), url: l.slice(i + 1).trim() }; });
   const terminado = (s) => !!(s.checklist && (s.checklist.envioFinal || s.checklist.terminadoManual));
   const cadenasDe = (clave) => Array.from(S.cadenas.values()).filter((c) => c.servicio === clave && !c.borrada).sort((a, b) => (a.creada || 0) - (b.creada || 0));
-  /* fila nueva: si la tabla tiene «Muestra N°», viene escrito el número que le toca (1, 2, 3…) */
-  const filaNueva = (t, n) => (t.campos.some((c) => c.id === 'muestra') ? { muestra: String(n + 1) } : {});
+  /* N° de muestra (químicos): todas las filas de un mismo sector llevan el mismo número, y los sectores se numeran
+     en el orden en que aparecen (primer sector = 1, segundo = 2…). Solo se pisa lo que puso la app (_auto), nunca lo que escribió la persona. */
+  const filaNueva = () => ({});
+  const normSector = (v) => String(v || '').trim().toLowerCase();
+  function numerarMuestras(t, filas) {
+    if (!t.campos.some((c) => c.id === 'muestra')) return false;
+    const orden = []; let cambio = false;
+    filas.forEach((f) => { const k = normSector(f.sector); if (k && !orden.includes(k)) orden.push(k); });
+    filas.forEach((f) => {
+      const k = normSector(f.sector); if (!k) return;
+      if (f._auto === undefined && f.muestra && /^\d+$/.test(f.muestra) && f.muestra === String(filas.indexOf(f) + 1)) f._auto = true;  // numeración de las versiones 1.10.5/6
+      if (f._auto === false || (f.muestra && !f._auto)) return;
+      const n = String(orden.indexOf(k) + 1);
+      if (f.muestra !== n || !f._auto) { f.muestra = n; f._auto = true; cambio = true; }
+    });
+    return cambio;
+  }
   const conDato = (f) => Object.values(f).some((v) => v !== '' && v !== null && v !== undefined && !(Array.isArray(v) && !v.length));
   const filasCon = (c) => Object.values(c.tablas || {}).reduce((a, f) => a + f.filter(conDato).length, 0);
 
@@ -245,7 +260,7 @@
       tablas: {}, extras: {}, observaciones: '', firmas: {},
     };
     completarEmpresa(c.rotulo);
-    (d.tablas || []).forEach((t) => { c.tablas[t.id] = t.filasIniciales ? t.filasIniciales.map((f) => Object.assign({}, f)) : [filaNueva(t, 0)]; });
+    (d.tablas || []).forEach((t) => { c.tablas[t.id] = t.filasIniciales ? t.filasIniciales.map((f) => Object.assign({}, f)) : [filaNueva()]; });
     S.cadenas.set(c.id, c); await Almacen.guardar(c); programarSubida();
     location.hash = 'c=' + c.id;
   }
@@ -378,14 +393,14 @@
     avisoEquipo();
     const cont = $('cadTablas'); cont.replaceChildren();
     (DEF.tablas || []).forEach((t) => {
-      C.tablas[t.id] = C.tablas[t.id] || [filaNueva(t, 0)];
+      C.tablas[t.id] = C.tablas[t.id] || [filaNueva()];
       const filas = C.tablas[t.id];
-      // cadenas ya cargadas: a las filas con datos y sin N° de muestra se les pone el que les toca
-      if (!bloq && t.campos.some((c) => c.id === 'muestra')) filas.forEach((f, k) => { if (!f.muestra && conDato(f)) f.muestra = String(k + 1); });
+      if (!bloq) numerarMuestras(t, filas);
       const sec = el('section', { class: 'card' }, el('h2', { text: t.titulo }));
       const caja = el('div', { class: 'filas' }); sec.append(caja);
       let abierta = filas.length - 1;
       const repintar = () => {
+        if (!bloq) numerarMuestras(t, filas);
         caja.replaceChildren();
         filas.forEach((fila, i) => {
           const det = el('details', { class: 'fila' }); det.open = i === abierta;
@@ -393,7 +408,10 @@
           det.append(el('summary', {}, el('span', { class: 'fila-n', text: t.item + ' ' + (i + 1) }), res));
           const grid = el('div', { class: 'grid' });
           t.campos.forEach((campo) => {
-            const b = campoBloque(campo, fila[campo.id], (v) => { fila[campo.id] = v; res.textContent = resumenFila(t, fila) || 'sin datos'; cambio(); }, bloq, t.id + i);
+            const b = campoBloque(campo, fila[campo.id], (v) => {
+              fila[campo.id] = v; if (campo.id === 'muestra') fila._auto = false;
+              if (campo.id === 'sector' && numerarMuestras(t, filas)) filas.forEach((f, k) => { const x = $(t.id + k + '_muestra'); if (x && x.value !== (f.muestra || '')) x.value = f.muestra || ''; });
+              res.textContent = resumenFila(t, fila) || 'sin datos'; cambio(); }, bloq, t.id + i);
             const hereda = DEF.informe === 'quimicos' ? { temp: 't', presion_mmhg: 'p' }[campo.id] : null;
             const inp = hereda && b.querySelector('input');
             if (inp) { inp.dataset.hereda = hereda; }
@@ -406,7 +424,7 @@
             }) }, 'Clonar') : null,
             el('button', { type: 'button', class: 'mini peligro', onclick: () => {
               if (conDato(fila) && !confirm('¿Quitar ' + t.item.toLowerCase() + ' ' + (i + 1) + '?')) return;
-              filas.splice(i, 1); if (!filas.length) filas.push(filaNueva(t, 0)); abierta = Math.min(i, filas.length - 1); cambio(); repintar(); } }, 'Quitar')));
+              filas.splice(i, 1); if (!filas.length) filas.push(filaNueva()); abierta = Math.min(i, filas.length - 1); cambio(); repintar(); } }, 'Quitar')));
           det.addEventListener('toggle', () => { if (det.open) abierta = i; });
           caja.append(det);
         });
@@ -415,9 +433,9 @@
       repintar();
       refrescarHerencia();
       if (!bloq) sec.append(el('div', { class: 'barra' },
-        el('button', { type: 'button', class: 'btn', onclick: () => { filas.push(filaNueva(t, filas.length)); abierta = filas.length - 1; cambio(); repintar(); enfocarUltima(caja); } }, 'Agregar ' + t.item.toLowerCase()),
+        el('button', { type: 'button', class: 'btn', onclick: () => { filas.push(filaNueva()); abierta = filas.length - 1; cambio(); repintar(); enfocarUltima(caja); } }, 'Agregar ' + t.item.toLowerCase()),
         el('button', { type: 'button', class: 'btn sec', onclick: () => {
-          const ult = filas[filas.length - 1] || {}; const copia = filaNueva(t, filas.length);
+          const ult = filas[filas.length - 1] || {}; const copia = filaNueva();
           t.campos.forEach((c) => { if (!PROPIO.test(c.id) && ult[c.id] !== undefined) copia[c.id] = Array.isArray(ult[c.id]) ? ult[c.id].slice() : ult[c.id]; });
           filas.push(copia); abierta = filas.length - 1; cambio(); repintar(); enfocarUltima(caja); } }, 'Copiar el anterior'),
         DEF.informe === 'quimicos' ? el('button', { type: 'button', class: 'btn sec', onclick: () => abrirCorrida(filas, (n) => { abierta = filas.length - 1; cambio(); repintar(); enfocarUltima(caja); toast('Se cargaron ' + n + ' contaminantes.'); }) }, 'Agregar corrida') : null));
@@ -471,7 +489,6 @@
     ok.addEventListener('click', () => {
       const { p, lista: nombres } = elegidos(); if (!nombres.length) return;
       const base = filas[filas.length - 1] || {};
-      if (!base.muestra && conDato(base)) base.muestra = String(Math.max(filas.indexOf(base), 0) + 1);
       const copiar = () => { const f = {}; Object.keys(base).forEach((k) => { if (!SIN_COPIAR.includes(k)) f[k] = Array.isArray(base[k]) ? base[k].slice() : base[k]; }); return f; };
       let n = 0;
       nombres.forEach((it, i) => {
