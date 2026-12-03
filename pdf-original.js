@@ -396,23 +396,24 @@
         const quien = /cliente/.test(c.n) ? 'cliente' : /recep|ingreso/.test(c.n) ? 'recepcion' : 'responsable';
         const fi = (cad.firmas || {})[quien]; if (!fi) continue;
         const m = mergeDe[c.r + ',' + c.c] || [c.r, c.c, c.r, c.c], R = rect(m[0], m[1], m[2], m[3]);
-        const tl = c.sz * esc * 2.4, pie = 8 * esc + 2;
+        const tamPie = c.sz * esc;                                  // aclaración y fecha: la misma letra que el rótulo de la firma
+        const tl = c.sz * esc * 2.4, pie = tamPie / 0.82 + 3, pieFirma = 8 * esc + 2;
         let pieY = R.y;
         if (fi.png) {
           try {
             const img = await doc.embedPng(Uint8Array.from(atob(fi.png.split(',')[1]), (ch) => ch.charCodeAt(0)));
             // La firma va GRANDE (pedido de GH): puede salirse un poco de su casillero, hacia arriba y hacia abajo.
-            const bajo = R.h - tl - pie - 2 < 14;                       // casillero bajo: se corre a la derecha de la etiqueta
+            const bajo = R.h - tl - pieFirma - 2 < 14;                       // casillero bajo: se corre a la derecha de la etiqueta
             const altoMax = Math.min(115, Math.max(R.h * 2, 80)), anchoMax = Math.min(R.w * (bajo ? 0.7 : 1.1), 290);
             const k = Math.min(anchoMax / img.width, altoMax / img.height), w = img.width * k, h = img.height * k;
             const cx = R.x + R.w * (bajo ? 0.65 : 0.5), cy = R.y + R.h * 0.38;
             const x = Math.max(4, Math.min(cx - w / 2, pg.getWidth() - w - 4)), y = Math.max(8, Math.min(cy - h / 2, pg.getHeight() - h - 4));
             pg.drawImage(img, { x, y, width: w, height: h });
-            pieY = Math.max(8, Math.min(R.y, y - pie + 3));              // nombre y fecha, debajo de la firma
+            pieY = Math.max(3, Math.min(R.y, y - pie + 4));              // nombre y fecha, debajo de la firma
           } catch (e) { /* firma ilegible */ }
         }
         const txt = [fi.nombre, fi.cuando && new Date(fi.cuando).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })].filter(Boolean).join(' · ');
-        escribir(pg, { x: R.x, y: pieY, w: R.w, h: pie }, txt, { h: 'center', tam: 6.5 * esc + 1.5 });
+        escribir(pg, { x: R.x, y: pieY, w: R.w, h: pie }, txt, { h: 'center', tam: tamPie });
       }
     }
     doc.setTitle(limpio(def.titulo + ' - ' + (r0.empresa || ''))); doc.setAuthor('GH Consultora'); doc.setCreator('GH Cadenas');
