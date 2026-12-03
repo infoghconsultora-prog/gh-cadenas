@@ -380,6 +380,8 @@
     (DEF.tablas || []).forEach((t) => {
       C.tablas[t.id] = C.tablas[t.id] || [filaNueva(t, 0)];
       const filas = C.tablas[t.id];
+      // cadenas ya cargadas: a las filas con datos y sin N° de muestra se les pone el que les toca
+      if (!bloq && t.campos.some((c) => c.id === 'muestra')) filas.forEach((f, k) => { if (!f.muestra && conDato(f)) f.muestra = String(k + 1); });
       const sec = el('section', { class: 'card' }, el('h2', { text: t.titulo }));
       const caja = el('div', { class: 'filas' }); sec.append(caja);
       let abierta = filas.length - 1;
@@ -469,6 +471,7 @@
     ok.addEventListener('click', () => {
       const { p, lista: nombres } = elegidos(); if (!nombres.length) return;
       const base = filas[filas.length - 1] || {};
+      if (!base.muestra && conDato(base)) base.muestra = String(Math.max(filas.indexOf(base), 0) + 1);
       const copiar = () => { const f = {}; Object.keys(base).forEach((k) => { if (!SIN_COPIAR.includes(k)) f[k] = Array.isArray(base[k]) ? base[k].slice() : base[k]; }); return f; };
       let n = 0;
       nombres.forEach((it, i) => {
